@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="detail-layout">
+    <article class="detail-card">
+        <div class="card-topline">
+            <span class="meta-chip">Задача #{{ task.id }}</span>
+            <span class="meta-chip">Автор: {{ task.author_username }}</span>
+            <span class="meta-chip">{{ task.created_at }}</span>
+        </div>
+        <h1>{{ task.title }}</h1>
+        <div class="task-body">
+            {{ task.description }}
+        </div>
+    </article>
+
+    <section class="form-card">
+        <div class="section-heading">
+            <span class="eyebrow">Submissions</span>
+            <h2>Отправить решение</h2>
+        </div>
+
+        {% if error %}
+            <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        <form action="/submit" method="post" class="stack-form">
+            <input type="hidden" name="task_id" value="{{ task.id }}">
+            <label>
+                <span>Код решения</span>
+                <textarea
+                    class="input input-area code-area"
+                    name="code"
+                    maxlength="{{ limits.code }}"
+                    placeholder="Введите код или текст решения"
+                    required
+                >{{ form_data.code if form_data else '' }}</textarea>
+                <small>Максимум {{ limits.code }} символов.</small>
+            </label>
+
+            <button type="submit" class="button button-primary">Отправить решение</button>
+        </form>
+    </section>
+</section>
+
+<section class="single-column">
+    <div class="section-heading">
+        <span class="eyebrow">История</span>
+        <h2>Ваши решения по этой задаче</h2>
+    </div>
+
+    {% if my_submissions %}
+        <div class="submission-list">
+            {% for submission in my_submissions %}
+                <article class="submission-card">
+                    <div class="card-topline">
+                        <span class="meta-chip">Submission #{{ submission.id }}</span>
+                        <span class="meta-chip">{{ submission.created_at }}</span>
+                    </div>
+                    <pre class="code-preview">{{ submission.code }}</pre>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="empty-card">
+            <h3>Пока нет отправок</h3>
+            <p>После первой отправки ваши решения появятся здесь.</p>
+        </section>
+    {% endif %}
+</section>
+{% endblock %}
+

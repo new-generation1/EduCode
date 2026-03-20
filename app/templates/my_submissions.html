@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="single-column">
+    <div class="section-heading">
+        <span class="eyebrow">Личный кабинет</span>
+        <h1>Мои решения</h1>
+        <p class="lead-text">
+            Все отправленные решения сгруппированы в одном месте. Отсюда удобно перейти обратно к
+            условию любой задачи.
+        </p>
+    </div>
+
+    {% if submissions %}
+        <div class="submission-list">
+            {% for submission in submissions %}
+                <article class="submission-card">
+                    <div class="card-topline">
+                        <span class="meta-chip">Submission #{{ submission.id }}</span>
+                        <span class="meta-chip">{{ submission.created_at }}</span>
+                        <a class="card-link" href="/tasks/{{ submission.task_id }}">К задаче</a>
+                    </div>
+                    <h2>{{ submission.task_title }}</h2>
+                    <pre class="code-preview">{{ submission.code[:320] }}{% if submission.code|length > 320 %}...{% endif %}</pre>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="empty-card">
+            <h2>Пока нет решений</h2>
+            <p>Откройте любую задачу и отправьте первое решение, чтобы увидеть историю здесь.</p>
+            <a class="button button-primary" href="/tasks">Перейти к задачам</a>
+        </section>
+    {% endif %}
+</section>
+{% endblock %}
+

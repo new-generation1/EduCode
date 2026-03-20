@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="auth-layout">
+    <div class="hero-card">
+        <span class="eyebrow">Модуль пользователей</span>
+        <h1>Создайте аккаунт и начните работать с задачами</h1>
+        <p>
+            После регистрации вы сможете просматривать задачи, создавать новые и отправлять
+            решения в системе EduCode.
+        </p>
+        <ul class="feature-list">
+            <li>cookie-сессия после входа</li>
+            <li>bcrypt-хеширование паролей</li>
+            <li>быстрый старт без лишних шагов</li>
+        </ul>
+    </div>
+
+    <section class="form-card">
+        <div class="section-heading">
+            <span class="eyebrow">Регистрация</span>
+            <h2>Новый пользователь</h2>
+        </div>
+
+        {% if error %}
+            <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        <form action="/register" method="post" class="stack-form">
+            <label>
+                <span>Username</span>
+                <input
+                    class="input"
+                    type="text"
+                    name="username"
+                    placeholder="student_01"
+                    value="{{ form_data.username if form_data else '' }}"
+                    maxlength="32"
+                    required
+                >
+            </label>
+
+            <label>
+                <span>Пароль</span>
+                <input
+                    class="input"
+                    type="password"
+                    name="password"
+                    placeholder="Минимум 6 символов"
+                    required
+                >
+            </label>
+
+            <button type="submit" class="button button-primary">Создать аккаунт</button>
+        </form>
+
+        <p class="helper-text">
+            Уже есть аккаунт?
+            <a href="/login">Перейти ко входу</a>
+        </p>
+    </section>
+</section>
+{% endblock %}
+

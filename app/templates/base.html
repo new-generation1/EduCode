@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page_title or "EduCode MVP" }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}">
+</head>
+<body>
+    <div class="bg-orb orb-left"></div>
+    <div class="bg-orb orb-right"></div>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="/tasks">
+                <span class="brand-mark">EC</span>
+                <span>
+                    <strong class="brand-title">EduCode</strong>
+                    <span class="brand-subtitle">1 курс · MVP</span>
+                </span>
+            </a>
+
+            <nav class="site-nav">
+                {% if current_user %}
+                    <a href="/tasks">Задачи</a>
+                    <a href="/tasks/new">Новая задача</a>
+                    <a href="/my-submissions">Мои решения</a>
+                    <span class="user-badge">{{ current_user.username }}</span>
+                    <form action="/logout" method="post" class="inline-form">
+                        <button type="submit" class="button button-ghost">Выйти</button>
+                    </form>
+                {% else %}
+                    <a href="/register">Регистрация</a>
+                    <a href="/login">Войти</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        {% if notice %}
+            <div class="notice">{{ notice }}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
+

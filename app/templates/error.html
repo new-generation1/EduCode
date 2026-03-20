@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="single-column">
+    <article class="empty-card">
+        <span class="eyebrow">Ошибка</span>
+        <h1>{{ error_title }}</h1>
+        <p>{{ error_message }}</p>
+        <div class="hero-actions">
+            <a class="button button-primary" href="/tasks">К списку задач</a>
+            <a class="button button-secondary" href="/my-submissions">Мои решения</a>
+        </div>
+    </article>
+</section>
+{% endblock %}
+

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="single-column">
+    <div class="section-heading">
+        <span class="eyebrow">Модуль задач</span>
+        <h1>Добавление новой задачи</h1>
+        <p class="lead-text">
+            Опишите задачу так, чтобы другому пользователю было достаточно открыть карточку и
+            приступить к решению.
+        </p>
+    </div>
+
+    <section class="form-card">
+        {% if error %}
+            <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        <form action="/tasks" method="post" class="stack-form">
+            <label>
+                <span>Название задачи</span>
+                <input
+                    class="input"
+                    type="text"
+                    name="title"
+                    maxlength="{{ limits.title }}"
+                    placeholder="Например: Проверка палиндрома"
+                    value="{{ form_data.title if form_data else '' }}"
+                    required
+                >
+                <small>Максимум {{ limits.title }} символов.</small>
+            </label>
+
+            <label>
+                <span>Описание</span>
+                <textarea
+                    class="input input-area"
+                    name="description"
+                    maxlength="{{ limits.description }}"
+                    placeholder="Опишите условие, входные данные, ожидаемый результат."
+                    required
+                >{{ form_data.description if form_data else '' }}</textarea>
+                <small>Максимум {{ limits.description }} символов.</small>
+            </label>
+
+            <div class="action-row">
+                <button type="submit" class="button button-primary">Сохранить задачу</button>
+                <a class="button button-secondary" href="/tasks">Вернуться к списку</a>
+            </div>
+        </form>
+    </section>
+</section>
+{% endblock %}
+

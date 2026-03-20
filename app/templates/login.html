@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="auth-layout">
+    <div class="hero-card">
+        <span class="eyebrow">Авторизация</span>
+        <h1>Вернитесь к задачам и своим решениям</h1>
+        <p>
+            Вход открывает доступ ко всем рабочим сценариям MVP: списку задач, карточке задачи,
+            созданию новых задач и просмотру личных отправок.
+        </p>
+        <div class="hero-chip-row">
+            <span class="meta-chip">FastAPI</span>
+            <span class="meta-chip">SQLite</span>
+            <span class="meta-chip">Submissions</span>
+        </div>
+    </div>
+
+    <section class="form-card">
+        <div class="section-heading">
+            <span class="eyebrow">Вход</span>
+            <h2>С возвращением</h2>
+        </div>
+
+        {% if error %}
+            <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        <form action="/login" method="post" class="stack-form">
+            <label>
+                <span>Username</span>
+                <input
+                    class="input"
+                    type="text"
+                    name="username"
+                    placeholder="student_01"
+                    value="{{ form_data.username if form_data else '' }}"
+                    required
+                >
+            </label>
+
+            <label>
+                <span>Пароль</span>
+                <input
+                    class="input"
+                    type="password"
+                    name="password"
+                    placeholder="Введите пароль"
+                    required
+                >
+            </label>
+
+            <button type="submit" class="button button-primary">Войти</button>
+        </form>
+
+        <p class="helper-text">
+            Нет аккаунта?
+            <a href="/register">Зарегистрироваться</a>
+        </p>
+    </section>
+</section>
+{% endblock %}
+

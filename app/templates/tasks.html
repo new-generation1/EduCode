@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero-grid">
+    <div class="hero-card">
+        <span class="eyebrow">Главная</span>
+        <h1>Библиотека задач для практики и отправки решений</h1>
+        <p>
+            Здесь собраны все задачи платформы. Вы можете открыть любую карточку, прочитать
+            описание и сразу отправить код.
+        </p>
+        <div class="hero-actions">
+            <a class="button button-primary" href="/tasks/new">Добавить задачу</a>
+            <a class="button button-secondary" href="/my-submissions">Открыть мои решения</a>
+        </div>
+    </div>
+
+    <div class="stats-card">
+        <span class="eyebrow">Сводка</span>
+        <div class="stat">
+            <strong>{{ tasks|length }}</strong>
+            <span>задач в базе</span>
+        </div>
+        <div class="stat">
+            <strong>{{ current_user.username }}</strong>
+            <span>авторизованный пользователь</span>
+        </div>
+    </div>
+</section>
+
+{% if tasks %}
+    <section class="task-grid">
+        {% for task in tasks %}
+            <article class="task-card">
+                <div class="card-topline">
+                    <span class="meta-chip">#{{ task.id }}</span>
+                    <span class="meta-chip">Автор: {{ task.author_username }}</span>
+                </div>
+                <h2>{{ task.title }}</h2>
+                <p class="card-text">
+                    {{ task.description[:220] }}{% if task.description|length > 220 %}...{% endif %}
+                </p>
+                <div class="card-footer">
+                    <span class="muted-text">{{ task.created_at }}</span>
+                    <a class="card-link" href="/tasks/{{ task.id }}">Открыть задачу</a>
+                </div>
+            </article>
+        {% endfor %}
+    </section>
+{% else %}
+    <section class="empty-card">
+        <span class="eyebrow">Пока пусто</span>
+        <h2>Задачи ещё не добавлены</h2>
+        <p>Создайте первую задачу, чтобы начать работу с платформой.</p>
+        <a class="button button-primary" href="/tasks/new">Создать первую задачу</a>
+    </section>
+{% endif %}
+{% endblock %}
+
