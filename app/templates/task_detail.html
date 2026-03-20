@@ -12,6 +12,14 @@
         <div class="task-body">
             {{ task.description }}
         </div>
+        <div class="hero-actions">
+            <a class="button button-secondary" href="/tasks/{{ task.id }}/submissions">
+                Проверить чужие решения
+            </a>
+            <span class="meta-chip">
+                Чужих решений: {{ review_stats.submission_count if review_stats else 0 }}
+            </span>
+        </div>
     </article>
 
     <section class="form-card">
@@ -69,4 +77,3 @@
     {% endif %}
 </section>
 {% endblock %}
-

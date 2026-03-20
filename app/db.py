@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import sqlite3
 
-from .config import DATABASE_PATH, MAX_CODE_LENGTH, MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH
+from .config import (
+    DATABASE_PATH,
+    MAX_CODE_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_REVIEW_COMMENT_LENGTH,
+    MAX_REVIEW_SCORE,
+    MAX_TITLE_LENGTH,
+    MIN_REVIEW_SCORE,
+)
 
 
 def get_connection() -> sqlite3.Connection:
@@ -42,10 +50,23 @@ def init_db() -> None:
                 FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                submission_id INTEGER NOT NULL,
+                reviewer_id INTEGER NOT NULL,
+                comment TEXT NOT NULL CHECK (length(comment) <= {MAX_REVIEW_COMMENT_LENGTH}),
+                score INTEGER NOT NULL CHECK (score BETWEEN {MIN_REVIEW_SCORE} AND {MAX_REVIEW_SCORE}),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE,
+                FOREIGN KEY (reviewer_id) REFERENCES users(id) ON DELETE CASCADE,
+                UNIQUE (submission_id, reviewer_id)
+            );
+
             CREATE INDEX IF NOT EXISTS idx_tasks_author_id ON tasks(author_id);
             CREATE INDEX IF NOT EXISTS idx_submissions_user_id ON submissions(user_id);
             CREATE INDEX IF NOT EXISTS idx_submissions_task_id ON submissions(task_id);
+            CREATE INDEX IF NOT EXISTS idx_reviews_submission_id ON reviews(submission_id);
+            CREATE INDEX IF NOT EXISTS idx_reviews_reviewer_id ON reviews(reviewer_id);
             """
         )
         connection.commit()
-

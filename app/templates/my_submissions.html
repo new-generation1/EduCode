@@ -18,7 +18,10 @@
                     <div class="card-topline">
                         <span class="meta-chip">Submission #{{ submission.id }}</span>
                         <span class="meta-chip">{{ submission.created_at }}</span>
+                        <span class="meta-chip">Review: {{ submission.review_count }}</span>
+                        <span class="meta-chip">Средняя оценка: {{ submission.avg_score }}</span>
                         <a class="card-link" href="/tasks/{{ submission.task_id }}">К задаче</a>
+                        <a class="card-link" href="/submissions/{{ submission.id }}">Открыть решение</a>
                     </div>
                     <h2>{{ submission.task_title }}</h2>
                     <pre class="code-preview">{{ submission.code[:320] }}{% if submission.code|length > 320 %}...{% endif %}</pre>
@@ -34,4 +37,3 @@
     {% endif %}
 </section>
 {% endblock %}
-

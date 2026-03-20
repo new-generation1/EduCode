@@ -14,8 +14,11 @@ from .auth import clear_session_cookie, hash_password, resolve_user_id, set_sess
 from .config import (
     MAX_CODE_LENGTH,
     MAX_DESCRIPTION_LENGTH,
+    MAX_REVIEW_COMMENT_LENGTH,
+    MAX_REVIEW_SCORE,
     MAX_TITLE_LENGTH,
     MAX_USERNAME_LENGTH,
+    MIN_REVIEW_SCORE,
     MIN_PASSWORD_LENGTH,
     SESSION_COOKIE_NAME,
 )
@@ -152,6 +155,16 @@ def validate_code(code: str) -> Optional[str]:
         return "Добавьте код решения."
     if len(code) > MAX_CODE_LENGTH:
         return f"Решение должно быть не длиннее {MAX_CODE_LENGTH} символов."
+    return None
+
+
+def validate_review(comment: str, score: int) -> Optional[str]:
+    if not comment.strip():
+        return "Добавьте комментарий к проверке."
+    if len(comment) > MAX_REVIEW_COMMENT_LENGTH:
+        return f"Комментарий должен быть не длиннее {MAX_REVIEW_COMMENT_LENGTH} символов."
+    if score < MIN_REVIEW_SCORE or score > MAX_REVIEW_SCORE:
+        return f"Оценка должна быть от {MIN_REVIEW_SCORE} до {MAX_REVIEW_SCORE}."
     return None
 
 
@@ -383,6 +396,15 @@ def task_detail(task_id: int, request: Request) -> Response:
             (current_user["id"], task_id),
         ).fetchall()
 
+        review_stats = connection.execute(
+            """
+            SELECT COUNT(*) AS submission_count
+            FROM submissions
+            WHERE task_id = ? AND user_id != ?
+            """,
+            (task_id, current_user["id"]),
+        ).fetchone()
+
     if task is None:
         return build_error_response(
             request,
@@ -399,6 +421,7 @@ def task_detail(task_id: int, request: Request) -> Response:
             "task": row_to_dict(task),
             "my_submissions": rows_to_dicts(my_submissions),
             "limits": {"code": MAX_CODE_LENGTH},
+            "review_stats": row_to_dict(review_stats),
         },
     )
 
@@ -456,6 +479,7 @@ def submit_solution(
                     "error": error,
                     "form_data": {"code": code},
                     "limits": {"code": MAX_CODE_LENGTH},
+                    "review_stats": {"submission_count": 0},
                 },
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
@@ -469,6 +493,306 @@ def submit_solution(
     return redirect("/my-submissions?notice=Решение отправлено.")
 
 
+@app.get("/tasks/{task_id}/submissions", response_class=HTMLResponse)
+def task_submissions(task_id: int, request: Request) -> Response:
+    current_user, redirect_response = require_user(request)
+    if redirect_response:
+        return redirect_response
+
+    with get_connection() as connection:
+        task = connection.execute(
+            """
+            SELECT tasks.id, tasks.title, tasks.description, users.username AS author_username
+            FROM tasks
+            JOIN users ON users.id = tasks.author_id
+            WHERE tasks.id = ?
+            """,
+            (task_id,),
+        ).fetchone()
+
+        submissions = connection.execute(
+            """
+            SELECT submissions.id, submissions.code, submissions.created_at,
+                   users.username AS author_username,
+                   COALESCE(review_stats.review_count, 0) AS review_count,
+                   ROUND(COALESCE(review_stats.avg_score, 0), 2) AS avg_score,
+                   CASE WHEN existing_reviews.id IS NULL THEN 0 ELSE 1 END AS is_reviewed_by_me
+            FROM submissions
+            JOIN users ON users.id = submissions.user_id
+            LEFT JOIN (
+                SELECT submission_id,
+                       COUNT(*) AS review_count,
+                       AVG(score) AS avg_score
+                FROM reviews
+                GROUP BY submission_id
+            ) AS review_stats ON review_stats.submission_id = submissions.id
+            LEFT JOIN reviews AS existing_reviews
+                ON existing_reviews.submission_id = submissions.id
+               AND existing_reviews.reviewer_id = ?
+            WHERE submissions.task_id = ?
+              AND submissions.user_id != ?
+            ORDER BY submissions.id DESC
+            """,
+            (current_user["id"], task_id, current_user["id"]),
+        ).fetchall()
+
+    if task is None:
+        return build_error_response(
+            request,
+            "Задача не найдена",
+            "Невозможно показать решения по несуществующей задаче.",
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    return render_template(
+        request,
+        "task_submissions.html",
+        {
+            "page_title": f"Решения по задаче #{task_id}",
+            "task": row_to_dict(task),
+            "submissions": rows_to_dicts(submissions),
+        },
+    )
+
+
+@app.get("/submissions/{submission_id}", response_class=HTMLResponse)
+def submission_detail(submission_id: int, request: Request) -> Response:
+    current_user, redirect_response = require_user(request)
+    if redirect_response:
+        return redirect_response
+
+    with get_connection() as connection:
+        submission = connection.execute(
+            """
+            SELECT submissions.id, submissions.code, submissions.created_at,
+                   submissions.user_id, submissions.task_id,
+                   tasks.title AS task_title,
+                   users.username AS author_username,
+                   COALESCE(review_stats.review_count, 0) AS review_count,
+                   ROUND(COALESCE(review_stats.avg_score, 0), 2) AS avg_score
+            FROM submissions
+            JOIN tasks ON tasks.id = submissions.task_id
+            JOIN users ON users.id = submissions.user_id
+            LEFT JOIN (
+                SELECT submission_id,
+                       COUNT(*) AS review_count,
+                       AVG(score) AS avg_score
+                FROM reviews
+                GROUP BY submission_id
+            ) AS review_stats ON review_stats.submission_id = submissions.id
+            WHERE submissions.id = ?
+            """,
+            (submission_id,),
+        ).fetchone()
+
+        reviews = connection.execute(
+            """
+            SELECT reviews.id, reviews.comment, reviews.score, reviews.created_at,
+                   users.username AS reviewer_username
+            FROM reviews
+            JOIN users ON users.id = reviews.reviewer_id
+            WHERE reviews.submission_id = ?
+            ORDER BY reviews.id DESC
+            """,
+            (submission_id,),
+        ).fetchall()
+
+        existing_review = connection.execute(
+            """
+            SELECT id, comment, score
+            FROM reviews
+            WHERE submission_id = ? AND reviewer_id = ?
+            """,
+            (submission_id, current_user["id"]),
+        ).fetchone()
+
+    if submission is None:
+        return build_error_response(
+            request,
+            "Решение не найдено",
+            "Запрошенное решение отсутствует в базе данных.",
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    submission_data = row_to_dict(submission)
+    can_review = submission_data["user_id"] != current_user["id"] and existing_review is None
+
+    return render_template(
+        request,
+        "submission_detail.html",
+        {
+            "page_title": f"Решение #{submission_id}",
+            "submission": submission_data,
+            "reviews": rows_to_dicts(reviews),
+            "existing_review": row_to_dict(existing_review),
+            "can_review": can_review,
+            "limits": {
+                "comment": MAX_REVIEW_COMMENT_LENGTH,
+                "min_score": MIN_REVIEW_SCORE,
+                "max_score": MAX_REVIEW_SCORE,
+            },
+        },
+    )
+
+
+@app.get("/submissions/{submission_id}/reviews")
+def submission_reviews(submission_id: int, request: Request) -> dict[str, Any]:
+    _, redirect_response = require_user(request)
+    if redirect_response:
+        return {"error": "authentication_required"}
+
+    with get_connection() as connection:
+        submission = connection.execute(
+            "SELECT id FROM submissions WHERE id = ?",
+            (submission_id,),
+        ).fetchone()
+        if submission is None:
+            return {"error": "submission_not_found"}
+
+        reviews = connection.execute(
+            """
+            SELECT reviews.id, reviews.comment, reviews.score, reviews.created_at,
+                   users.username AS reviewer_username
+            FROM reviews
+            JOIN users ON users.id = reviews.reviewer_id
+            WHERE reviews.submission_id = ?
+            ORDER BY reviews.id DESC
+            """,
+            (submission_id,),
+        ).fetchall()
+
+    return {
+        "submission_id": submission_id,
+        "reviews": rows_to_dicts(reviews),
+    }
+
+
+@app.post("/review", response_class=HTMLResponse)
+def create_review(
+    request: Request,
+    submission_id: int = Form(...),
+    comment: str = Form(...),
+    score: int = Form(...),
+) -> Response:
+    current_user, redirect_response = require_user(request)
+    if redirect_response:
+        return redirect_response
+
+    comment = comment.strip()
+    validation_error = validate_review(comment, score)
+
+    with get_connection() as connection:
+        submission = connection.execute(
+            """
+            SELECT submissions.id, submissions.user_id, submissions.task_id,
+                   submissions.code, submissions.created_at,
+                   tasks.title AS task_title,
+                   users.username AS author_username,
+                   COALESCE(review_stats.review_count, 0) AS review_count,
+                   ROUND(COALESCE(review_stats.avg_score, 0), 2) AS avg_score
+            FROM submissions
+            JOIN tasks ON tasks.id = submissions.task_id
+            JOIN users ON users.id = submissions.user_id
+            LEFT JOIN (
+                SELECT submission_id,
+                       COUNT(*) AS review_count,
+                       AVG(score) AS avg_score
+                FROM reviews
+                GROUP BY submission_id
+            ) AS review_stats ON review_stats.submission_id = submissions.id
+            WHERE submissions.id = ?
+            """,
+            (submission_id,),
+        ).fetchone()
+
+        reviews = connection.execute(
+            """
+            SELECT reviews.id, reviews.comment, reviews.score, reviews.created_at,
+                   users.username AS reviewer_username
+            FROM reviews
+            JOIN users ON users.id = reviews.reviewer_id
+            WHERE reviews.submission_id = ?
+            ORDER BY reviews.id DESC
+            """,
+            (submission_id,),
+        ).fetchall()
+
+        existing_review = connection.execute(
+            """
+            SELECT id, comment, score
+            FROM reviews
+            WHERE submission_id = ? AND reviewer_id = ?
+            """,
+            (submission_id, current_user["id"]),
+        ).fetchone()
+
+        if submission is None:
+            return build_error_response(
+                request,
+                "Нельзя создать review",
+                "Такого решения не существует.",
+                status.HTTP_404_NOT_FOUND,
+            )
+
+        if submission["user_id"] == current_user["id"]:
+            validation_error = "Нельзя оценивать собственное решение."
+        elif existing_review is not None:
+            validation_error = "Вы уже оставили review для этого решения."
+
+        if validation_error:
+            return render_template(
+                request,
+                "submission_detail.html",
+                {
+                    "page_title": f"Решение #{submission_id}",
+                    "submission": row_to_dict(submission),
+                    "reviews": rows_to_dicts(reviews),
+                    "existing_review": row_to_dict(existing_review),
+                    "can_review": existing_review is None and submission["user_id"] != current_user["id"],
+                    "error": validation_error,
+                    "form_data": {"comment": comment, "score": score},
+                    "limits": {
+                        "comment": MAX_REVIEW_COMMENT_LENGTH,
+                        "min_score": MIN_REVIEW_SCORE,
+                        "max_score": MAX_REVIEW_SCORE,
+                    },
+                },
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            connection.execute(
+                """
+                INSERT INTO reviews (submission_id, reviewer_id, comment, score)
+                VALUES (?, ?, ?, ?)
+                """,
+                (submission_id, current_user["id"], comment, score),
+            )
+            connection.commit()
+        except sqlite3.IntegrityError:
+            return render_template(
+                request,
+                "submission_detail.html",
+                {
+                    "page_title": f"Решение #{submission_id}",
+                    "submission": row_to_dict(submission),
+                    "reviews": rows_to_dicts(reviews),
+                    "existing_review": row_to_dict(existing_review),
+                    "can_review": False,
+                    "error": "Review уже существует для этого решения.",
+                    "form_data": {"comment": comment, "score": score},
+                    "limits": {
+                        "comment": MAX_REVIEW_COMMENT_LENGTH,
+                        "min_score": MIN_REVIEW_SCORE,
+                        "max_score": MAX_REVIEW_SCORE,
+                    },
+                },
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
+
+    return redirect(f"/submissions/{submission_id}?notice=Review сохранён.")
+
+
 @app.get("/my-submissions", response_class=HTMLResponse)
 def my_submissions(request: Request) -> Response:
     current_user, redirect_response = require_user(request)
@@ -479,9 +803,18 @@ def my_submissions(request: Request) -> Response:
         submissions = connection.execute(
             """
             SELECT submissions.id, submissions.code, submissions.created_at,
-                   tasks.id AS task_id, tasks.title AS task_title
+                   tasks.id AS task_id, tasks.title AS task_title,
+                   COALESCE(review_stats.review_count, 0) AS review_count,
+                   ROUND(COALESCE(review_stats.avg_score, 0), 2) AS avg_score
             FROM submissions
             JOIN tasks ON tasks.id = submissions.task_id
+            LEFT JOIN (
+                SELECT submission_id,
+                       COUNT(*) AS review_count,
+                       AVG(score) AS avg_score
+                FROM reviews
+                GROUP BY submission_id
+            ) AS review_stats ON review_stats.submission_id = submissions.id
             WHERE submissions.user_id = ?
             ORDER BY submissions.id DESC
             """,
@@ -494,5 +827,47 @@ def my_submissions(request: Request) -> Response:
         {
             "page_title": "Мои решения",
             "submissions": rows_to_dicts(submissions),
+        },
+    )
+
+
+@app.get("/ratings", response_class=HTMLResponse)
+def ratings(request: Request) -> Response:
+    _, redirect_response = require_user(request)
+    if redirect_response:
+        return redirect_response
+
+    with get_connection() as connection:
+        users = connection.execute(
+            """
+            SELECT users.id,
+                   users.username,
+                   ROUND(COALESCE(author_stats.avg_score, 0), 2) AS author_avg_score,
+                   COALESCE(author_stats.reviewed_submissions, 0) AS reviewed_submissions,
+                   COALESCE(reviewer_stats.review_count, 0) AS review_count
+            FROM users
+            LEFT JOIN (
+                SELECT submissions.user_id AS user_id,
+                       AVG(reviews.score) AS avg_score,
+                       COUNT(DISTINCT submissions.id) AS reviewed_submissions
+                FROM submissions
+                JOIN reviews ON reviews.submission_id = submissions.id
+                GROUP BY submissions.user_id
+            ) AS author_stats ON author_stats.user_id = users.id
+            LEFT JOIN (
+                SELECT reviewer_id AS user_id, COUNT(*) AS review_count
+                FROM reviews
+                GROUP BY reviewer_id
+            ) AS reviewer_stats ON reviewer_stats.user_id = users.id
+            ORDER BY author_avg_score DESC, review_count DESC, users.username ASC
+            """
+        ).fetchall()
+
+    return render_template(
+        request,
+        "ratings.html",
+        {
+            "page_title": "Рейтинг пользователей",
+            "users": rows_to_dicts(users),
         },
     )

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="single-column">
+    <div class="section-heading">
+        <span class="eyebrow">Peer-review</span>
+        <h1>Чужие решения по задаче «{{ task.title }}»</h1>
+        <p class="lead-text">
+            Здесь собраны решения других пользователей. Можно открыть карточку решения,
+            посмотреть код и оставить review с оценкой.
+        </p>
+    </div>
+
+    <div class="hero-actions">
+        <a class="button button-secondary" href="/tasks/{{ task.id }}">Вернуться к задаче</a>
+    </div>
+
+    {% if submissions %}
+        <div class="submission-list">
+            {% for submission in submissions %}
+                <article class="submission-card">
+                    <div class="card-topline">
+                        <span class="meta-chip">Submission #{{ submission.id }}</span>
+                        <span class="meta-chip">Автор: {{ submission.author_username }}</span>
+                        <span class="meta-chip">Review: {{ submission.review_count }}</span>
+                        <span class="meta-chip">Средняя оценка: {{ submission.avg_score }}</span>
+                        {% if submission.is_reviewed_by_me %}
+                            <span class="meta-chip">Уже проверено</span>
+                        {% endif %}
+                    </div>
+                    <pre class="code-preview">{{ submission.code[:320] }}{% if submission.code|length > 320 %}...{% endif %}</pre>
+                    <div class="card-footer">
+                        <span class="muted-text">{{ submission.created_at }}</span>
+                        <a class="card-link" href="/submissions/{{ submission.id }}">Открыть решение</a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="empty-card">
+            <h2>Пока нет чужих решений</h2>
+            <p>Либо решений ещё нет, либо сейчас доступны только ваши собственные отправки.</p>
+        </section>
+    {% endif %}
+</section>
+{% endblock %}
+

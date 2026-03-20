@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="detail-layout">
+    <article class="detail-card">
+        <div class="card-topline">
+            <span class="meta-chip">Submission #{{ submission.id }}</span>
+            <span class="meta-chip">Автор: {{ submission.author_username }}</span>
+            <span class="meta-chip">Оценка: {{ submission.avg_score }}</span>
+            <span class="meta-chip">Reviews: {{ submission.review_count }}</span>
+        </div>
+        <h1>{{ submission.task_title }}</h1>
+        <div class="hero-actions">
+            <a class="button button-secondary" href="/tasks/{{ submission.task_id }}/submissions">
+                К списку решений
+            </a>
+            <a class="button button-secondary" href="/tasks/{{ submission.task_id }}">
+                К задаче
+            </a>
+        </div>
+        <pre class="code-preview">{{ submission.code }}</pre>
+    </article>
+
+    <section class="form-card">
+        <div class="section-heading">
+            <span class="eyebrow">Review</span>
+            <h2>Оставить отзыв</h2>
+        </div>
+
+        {% if error %}
+            <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        {% if can_review %}
+            <form action="/review" method="post" class="stack-form">
+                <input type="hidden" name="submission_id" value="{{ submission.id }}">
+                <label>
+                    <span>Оценка</span>
+                    <input
+                        class="input"
+                        type="number"
+                        name="score"
+                        min="{{ limits.min_score }}"
+                        max="{{ limits.max_score }}"
+                        value="{{ form_data.score if form_data else limits.max_score }}"
+                        required
+                    >
+                </label>
+                <label>
+                    <span>Комментарий</span>
+                    <textarea
+                        class="input input-area"
+                        name="comment"
+                        maxlength="{{ limits.comment }}"
+                        placeholder="Что хорошо в решении? Что можно улучшить?"
+                        required
+                    >{{ form_data.comment if form_data else '' }}</textarea>
+                </label>
+                <button type="submit" class="button button-primary">Сохранить review</button>
+            </form>
+        {% elif existing_review %}
+            <section class="empty-card compact-card">
+                <h3>Вы уже проверили это решение</h3>
+                <p>Вторая проверка того же решения от одного пользователя запрещена.</p>
+                <div class="card-topline">
+                    <span class="meta-chip">Ваша оценка: {{ existing_review.score }}</span>
+                </div>
+                <p>{{ existing_review.comment }}</p>
+            </section>
+        {% else %}
+            <section class="empty-card compact-card">
+                <h3>Своё решение оценивать нельзя</h3>
+                <p>Peer-review доступен только для чужих решений.</p>
+            </section>
+        {% endif %}
+    </section>
+</section>
+
+<section class="single-column">
+    <div class="section-heading">
+        <span class="eyebrow">Отзывы</span>
+        <h2>Комментарии и оценки</h2>
+    </div>
+
+    {% if reviews %}
+        <div class="submission-list">
+            {% for review in reviews %}
+                <article class="submission-card">
+                    <div class="card-topline">
+                        <span class="meta-chip">Оценка: {{ review.score }}</span>
+                        <span class="meta-chip">Ревьюер: {{ review.reviewer_username }}</span>
+                        <span class="meta-chip">{{ review.created_at }}</span>
+                    </div>
+                    <p class="card-text">{{ review.comment }}</p>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="empty-card">
+            <h3>Пока нет отзывов</h3>
+            <p>Это решение ещё никто не проверил.</p>
+        </section>
+    {% endif %}
+</section>
+{% endblock %}
+
